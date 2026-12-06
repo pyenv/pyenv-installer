@@ -1,14 +1,17 @@
 #!/usr/bin/env bash
 
-checkout() {
-  [ -d "$2" ] && (cd "$2"; git clone "$1")
-}
+set -e
+
+checkout() (
+  cd "$2" && git clone "$1"
+)
 
 if [ -z "$PYENV_PACKAGE_ARCHIVE" ]; then
   PYENV_PACKAGE_ARCHIVE="$(cd $(dirname "$0") && pwd)/pyenv-package.tar.gz"
 fi
 
 TMP_DIR=$(mktemp -d)
+trap 'rm -rf "$TMP_DIR"' EXIT
 
 # Check ssh authentication if USE_SSH is present
 if [ -n "${USE_SSH}" ]; then
@@ -47,5 +50,3 @@ checkout "${GITHUB}pyenv/pyenv-virtualenv.git" "$TMP_DIR"
 
 # create archive.
 tar -zcf "$PYENV_PACKAGE_ARCHIVE" -C "$TMP_DIR" .
-
-rm -rf $TMP_DIR
