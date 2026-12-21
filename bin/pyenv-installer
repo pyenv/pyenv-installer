@@ -19,11 +19,11 @@ colorize() {
   fi
 }
 
-# Checks for `.pyenv` file, and suggests to remove it for installing
-if [ -d "${PYENV_ROOT}" ]; then
+# Never install over an existing path, including a dangling symlink.
+if [ -e "${PYENV_ROOT}" ] || [ -L "${PYENV_ROOT}" ]; then
   { echo
     colorize 1 "WARNING"
-    echo ": Can not proceed with installation. Kindly remove the '${PYENV_ROOT}' directory first."
+    echo ": Can not proceed with installation. The path '${PYENV_ROOT}' already exists."
     echo
   } >&2
     exit 1
@@ -78,10 +78,28 @@ else
   GITHUB="https://github.com/"
 fi
 
-checkout "${GITHUB}pyenv/pyenv.git"            "${PYENV_ROOT}"                           "${PYENV_GIT_TAG:-master}"
-checkout "${GITHUB}pyenv/pyenv-doctor.git"     "${PYENV_ROOT}/plugins/pyenv-doctor"      "master"
-checkout "${GITHUB}pyenv/pyenv-update.git"     "${PYENV_ROOT}/plugins/pyenv-update"      "master"
-checkout "${GITHUB}pyenv/pyenv-virtualenv.git" "${PYENV_ROOT}/plugins/pyenv-virtualenv"  "master"
+# Keep incomplete checkouts out of the install path. Use the same filesystem
+# so that publishing the complete tree only needs a rename.
+(
+  target="$PYENV_ROOT"
+  parent="$(dirname -- "$target")"
+  mkdir -p -- "$parent"
+  staging="$(mktemp -d -- "$parent/.pyenv-installer.XXXXXXXX")"
+  trap 'rm -rf -- "$staging"' EXIT
+  PYENV_ROOT="$staging/$(basename -- "$target")"
+
+  checkout "${GITHUB}pyenv/pyenv.git"            "${PYENV_ROOT}"                           "${PYENV_GIT_TAG:-master}"
+  checkout "${GITHUB}pyenv/pyenv-doctor.git"     "${PYENV_ROOT}/plugins/pyenv-doctor"      "master"
+  checkout "${GITHUB}pyenv/pyenv-update.git"     "${PYENV_ROOT}/plugins/pyenv-update"      "master"
+  checkout "${GITHUB}pyenv/pyenv-virtualenv.git" "${PYENV_ROOT}/plugins/pyenv-virtualenv"  "master"
+
+  # Move into the parent, not into a directory created by a concurrent
+  # installer. Some versions of mv -n report success when they skip a move.
+  if ! mv -n -- "$PYENV_ROOT" "$parent" || [ -d "$PYENV_ROOT" ]; then
+    echo "pyenv: Could not install into '$target'." >&2
+    exit 1
+  fi
+)
 
 if ! command -v pyenv 1>/dev/null; then
   { echo
