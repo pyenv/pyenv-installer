@@ -44,3 +44,5 @@ scenario=concurrent bash "$installer" || status=$?
 [ -f "$PYENV_ROOT/keep" ]
 contents=("$PYENV_ROOT/"*)
 [ "${#contents[@]}" = 1 ]
+leftovers=("$tmp/".pyenv-installer.*)
+[ "${#leftovers[@]}" = 0 ]
