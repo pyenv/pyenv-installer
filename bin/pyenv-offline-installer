@@ -57,10 +57,13 @@ TMP_DIR=$(mktemp -d)
 
 tar -xf "$PYENV_PACKAGE_ARCHIVE" -C "$TMP_DIR"
 
+# Include .git so that pyenv update can find each checkout.
+shopt -s dotglob
 conditional_mv "$TMP_DIR/pyenv"            "${PYENV_ROOT}"
 conditional_mv "$TMP_DIR/pyenv-doctor"     "${PYENV_ROOT}/plugins/pyenv-doctor"
 conditional_mv "$TMP_DIR/pyenv-update"     "${PYENV_ROOT}/plugins/pyenv-update"
 conditional_mv "$TMP_DIR/pyenv-virtualenv" "${PYENV_ROOT}/plugins/pyenv-virtualenv"
+shopt -u dotglob
 
 rm -rf $TMP_DIR
 
